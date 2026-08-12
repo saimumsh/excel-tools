@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Excel Tools</title>
+  <meta name="description" content="Convert, find &amp; replace, and split Excel files, right in your browser.">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <div class="page">
+    <header class="page-header">
+      <h1>Excel Tools</h1>
+      <p class="subtitle">Convert, find &amp; replace, and split Excel files, right in your browser.</p>
+    </header>
+
+    <div class="tool-card">
+      <div class="tabs" role="tablist" aria-label="Excel tools">
+        <button
+          type="button"
+          class="tab-btn active"
+          role="tab"
+          id="tab-convert-pdf"
+          aria-selected="true"
+          aria-controls="panel-convert-pdf"
+          data-panel="panel-convert-pdf"
+        >Excel &rarr; PDF</button>
+        <button
+          type="button"
+          class="tab-btn"
+          role="tab"
+          id="tab-convert-excel"
+          aria-selected="false"
+          aria-controls="panel-convert-excel"
+          data-panel="panel-convert-excel"
+          tabindex="-1"
+        >PDF &rarr; Excel</button>
+        <button
+          type="button"
+          class="tab-btn"
+          role="tab"
+          id="tab-replace"
+          aria-selected="false"
+          aria-controls="panel-replace"
+          data-panel="panel-replace"
+          tabindex="-1"
+        >Find &amp; Replace</button>
+        <button
+          type="button"
+          class="tab-btn"
+          role="tab"
+          id="tab-split"
+          aria-selected="false"
+          aria-controls="panel-split"
+          data-panel="panel-split"
+          tabindex="-1"
+        >Split Excel</button>
+      </div>
+
+      <div class="tabpanel" id="panel-convert-pdf" role="tabpanel" aria-labelledby="tab-convert-pdf">
+        <form id="excel-to-pdf-form" class="tool-form" novalidate>
+          <label class="file-drop" for="excel-file">
+            <span class="file-drop-label" id="excel-file-label">Choose a .xlsx or .xls file</span>
+            <input type="file" id="excel-file" accept=".xlsx,.xls" required>
+          </label>
+
+          <div id="excel-to-pdf-preview" class="pdf-preview hidden">
+            <div class="pdf-preview-scroll">
+              <canvas id="excel-to-pdf-canvas"></canvas>
+            </div>
+            <p class="hint-text" id="excel-to-pdf-preview-note"></p>
+          </div>
+
+          <div class="button-row">
+            <button type="submit" id="excel-to-pdf-confirm-btn">Convert to PDF</button>
+            <button type="button" id="excel-to-pdf-download-btn" class="hidden">Download</button>
+          </div>
+          <p class="status" id="excel-to-pdf-status"></p>
+        </form>
+      </div>
+
+      <div class="tabpanel hidden" id="panel-convert-excel" role="tabpanel" aria-labelledby="tab-convert-excel" tabindex="0">
+        <form id="pdf-to-excel-form" class="tool-form" novalidate>
+          <label class="file-drop" for="pdf-file">
+            <span class="file-drop-label" id="pdf-file-label">Choose a .pdf file</span>
+            <input type="file" id="pdf-file" accept=".pdf" required>
+          </label>
+
+          <div id="pdf-to-excel-preview" class="data-preview hidden">
+            <p class="preview-summary" id="pdf-to-excel-preview-summary"></p>
+            <div class="data-preview-wrap" id="pdf-to-excel-preview-wrap"></div>
+          </div>
+
+          <div class="button-row">
+            <button type="submit" id="pdf-to-excel-confirm-btn">Convert to Excel</button>
+            <button type="button" id="pdf-to-excel-download-btn" class="hidden">Download</button>
+          </div>
+          <p class="status" id="pdf-to-excel-status"></p>
+        </form>
+      </div>
+
+      <div class="tabpanel hidden" id="panel-replace" role="tabpanel" aria-labelledby="tab-replace" tabindex="0">
+        <form id="replace-form" class="tool-form" novalidate>
+          <div class="mapping-toggle" role="tablist">
+            <button type="button" class="toggle-btn active" data-mode="file">Upload mapping file</button>
+            <button type="button" class="toggle-btn" data-mode="manual">Type mappings</button>
+          </div>
+
+          <div id="mapping-file-mode">
+            <label class="file-drop" for="mapping-file">
+              <span class="file-drop-label" id="mapping-file-label">Choose mapping file (Old Name / New Name columns)</span>
+              <input type="file" id="mapping-file" accept=".xlsx,.xls">
+            </label>
+            <a href="/api/v1/replace/sample-mapping" class="secondary-btn" download>Not sure of the format? Download a sample mapping file</a>
+          </div>
+
+          <div id="mapping-manual-mode" class="hidden">
+            <table class="mapping-table">
+              <thead><tr><th>Old value</th><th>New value</th><th></th></tr></thead>
+              <tbody id="mapping-table-body">
+                <tr>
+                  <td><input type="text" class="mapping-old" placeholder="Old value"></td>
+                  <td><input type="text" class="mapping-new" placeholder="New value"></td>
+                  <td><button type="button" class="remove-row" aria-label="Remove row">&times;</button></td>
+                </tr>
+              </tbody>
+            </table>
+            <button type="button" id="add-mapping-row" class="secondary-btn">+ Add row</button>
+          </div>
+
+          <label class="file-drop" for="replace-main-file">
+            <span class="file-drop-label" id="replace-main-file-label">Choose the Excel file to update</span>
+            <input type="file" id="replace-main-file" accept=".xlsx,.xls" required>
+          </label>
+
+          <div id="replace-preview" class="preview-panel hidden">
+            <p class="preview-summary" id="preview-mapping-summary"></p>
+            <p class="preview-summary" id="preview-impact-summary"></p>
+            <ul class="preview-warnings" id="preview-warnings"></ul>
+            <div class="diff-table-wrap hidden" id="diff-table-wrap">
+              <table class="diff-table">
+                <thead><tr><th>Sheet</th><th>Cell</th><th>Old</th><th>New</th></tr></thead>
+                <tbody id="diff-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div id="replace-result-preview" class="data-preview hidden">
+            <p class="preview-summary">Preview of the updated file:</p>
+            <div class="data-preview-wrap" id="replace-result-preview-wrap"></div>
+          </div>
+
+          <div class="button-row">
+            <button type="submit" id="replace-confirm-btn" disabled>Confirm</button>
+            <button type="button" id="replace-download-btn" class="hidden">Download</button>
+          </div>
+          <p class="status" id="replace-status"></p>
+        </form>
+      </div>
+
+      <div class="tabpanel hidden" id="panel-split" role="tabpanel" aria-labelledby="tab-split" tabindex="0">
+        <form id="split-form" class="tool-form" novalidate>
+          <p class="hint-text">Split one Excel file into multiple files or sheets — choose how below, then upload a file.</p>
+
+          <div class="mapping-toggle" role="tablist">
+            <button type="button" class="toggle-btn active" data-strategy="column">By column</button>
+            <button type="button" class="toggle-btn" data-strategy="rows">By row count</button>
+            <button type="button" class="toggle-btn" data-strategy="duplicates">Find duplicates</button>
+          </div>
+
+          <div id="split-by-column-mode">
+            <label class="field-label" for="split-column-select">Column</label>
+            <select id="split-column-select" disabled>
+              <option value="">Upload a file and pick a header row first</option>
+            </select>
+          </div>
+
+          <div id="split-by-rows-mode" class="hidden">
+            <label class="field-label" for="split-rows-input">Rows per split</label>
+            <input type="number" id="split-rows-input" min="1" value="500">
+          </div>
+
+          <p id="split-duplicates-note" class="hint-text hidden">
+            Rows are compared across every column. Any row that exactly matches another
+            (including the first occurrence) goes to "Duplicates"; everything else goes to "Unique".
+          </p>
+
+          <div class="mapping-toggle" role="tablist">
+            <button type="button" class="toggle-btn active" data-output="files">Separate files (.zip)</button>
+            <button type="button" class="toggle-btn" data-output="sheets">Sheets in one file</button>
+          </div>
+
+          <label class="file-drop" for="split-file">
+            <span class="file-drop-label" id="split-file-label">Choose a .xlsx or .xls file</span>
+            <input type="file" id="split-file" accept=".xlsx,.xls" required>
+          </label>
+
+          <div id="split-sheet-picker" class="hidden">
+            <label class="field-label" for="split-sheet-select">Sheet</label>
+            <select id="split-sheet-select"></select>
+          </div>
+
+          <div id="split-header-picker" class="hidden">
+            <p class="field-label">Click the row that contains your column headers</p>
+            <div class="diff-table-wrap" id="split-preview-wrap">
+              <table class="diff-table" id="split-preview-table">
+                <tbody id="split-preview-body"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div id="split-preview" class="preview-panel hidden">
+            <p class="preview-summary" id="split-preview-summary"></p>
+            <ul class="preview-warnings" id="split-preview-list"></ul>
+          </div>
+
+          <div id="split-result-preview" class="data-preview hidden">
+            <p class="preview-summary" id="split-result-preview-summary">Preview of the result:</p>
+            <div class="data-preview-wrap" id="split-result-preview-wrap"></div>
+          </div>
+
+          <div class="button-row">
+            <button type="submit" id="split-confirm-btn" disabled>Confirm</button>
+            <button type="button" id="split-download-btn" class="hidden">Download</button>
+          </div>
+          <p class="status" id="split-status"></p>
+        </form>
+      </div>
+    </div>
+  </div>
+  <script src="{{ url_for('static', filename='js/vendor/xlsx.full.min.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/vendor/pdf.min.js') }}"></script>
+  <script>
+    window.PDF_WORKER_URL = "{{ url_for('static', filename='js/vendor/pdf.worker.min.js') }}";
+  </script>
+  <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>

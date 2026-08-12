@@ -1,0 +1,7 @@
+flask
+pandas
+openpyxl
+reportlab
+pdfplumber
+python-dotenv
+pytest
