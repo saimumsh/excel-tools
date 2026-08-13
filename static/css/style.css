@@ -307,6 +307,41 @@ select:disabled { cursor: not-allowed; opacity: .7; }
   font-size: 12px;
 }
 
+.doc-preview {
+  background: var(--bg);
+  border-radius: 10px;
+  padding: 12px 14px;
+  font-size: 12px;
+}
+
+.doc-preview-scroll {
+  margin-top: 6px;
+  max-height: 480px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #f1f3f9;
+  padding: 16px;
+}
+
+.doc-preview-scroll .docx-wrapper,
+.doc-preview-scroll section.docx {
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .12);
+  padding: 24px !important;
+  margin: 0 auto 16px !important;
+  max-width: 100%;
+}
+
+.doc-preview-scroll table {
+  border-collapse: collapse;
+}
+
+.doc-preview-scroll td,
+.doc-preview-scroll th {
+  border: 1px solid var(--border);
+}
+
 .data-preview-wrap {
   margin-top: 6px;
   max-height: 260px;

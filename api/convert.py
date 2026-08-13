@@ -6,11 +6,13 @@ from flask import Blueprint, current_app, jsonify, request, send_file
 from config import EXCEL_EXTENSIONS, PDF_EXTENSIONS
 from services.excel_to_pdf import convert_excel_to_pdf
 from services.pdf_to_excel import convert_pdf_to_excel
+from services.pdf_to_word import convert_pdf_to_word
 from utils.file_handling import allowed_file, output_path_for, save_upload, unique_download_name
 
 convert_bp = Blueprint("convert", __name__, url_prefix="/api/v1/convert")
 
 XLSX_MIMETYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+DOCX_MIMETYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 
 
 def _run_conversion(extensions, error_message, convert_fn, output_ext, output_mimetype):
@@ -71,4 +73,15 @@ def pdf_to_excel():
         convert_fn=convert_pdf_to_excel,
         output_ext="xlsx",
         output_mimetype=XLSX_MIMETYPE,
+    )
+
+
+@convert_bp.route("/pdf-to-word", methods=["POST"])
+def pdf_to_word():
+    return _run_conversion(
+        extensions=PDF_EXTENSIONS,
+        error_message="Only .pdf files are supported",
+        convert_fn=convert_pdf_to_word,
+        output_ext="docx",
+        output_mimetype=DOCX_MIMETYPE,
     )

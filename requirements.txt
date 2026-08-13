@@ -3,5 +3,6 @@ pandas
 openpyxl
 reportlab
 pdfplumber
+pdf2docx
 python-dotenv
 pytest
