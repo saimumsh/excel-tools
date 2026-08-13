@@ -220,17 +220,60 @@ select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px
 
 select:disabled { cursor: not-allowed; opacity: .7; }
 
-#split-preview-table tr { cursor: pointer; transition: background .1s; }
+#split-preview-table tr,
+.merge-preview-table tr { cursor: pointer; transition: background .1s; }
 
-#split-preview-table tr:hover td { background: #f8faff; }
+#split-preview-table tr:hover td,
+.merge-preview-table tr:hover td { background: #f8faff; }
 
-#split-preview-table tr.selected td { background: #e7edfc; font-weight: 600; }
+#split-preview-table tr.selected td,
+.merge-preview-table tr.selected td { background: #e7edfc; font-weight: 600; }
 
-#split-preview-table .row-number {
+#split-preview-table .row-number,
+.merge-preview-table .row-number {
   color: var(--muted);
   font-weight: 400;
   width: 1%;
   white-space: nowrap;
+}
+
+.checkbox-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.merge-file-list { display: flex; flex-direction: column; gap: 4px; }
+
+.merge-file-list-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+#merge-file-previews { display: flex; flex-direction: column; gap: 8px; }
+
+.merge-file-block {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+.merge-file-header { margin-bottom: 6px; }
+
+.merge-file-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+  overflow-wrap: anywhere;
 }
 
 .preview-panel {
@@ -362,6 +405,7 @@ button:disabled {
 
 #replace-download-btn,
 #split-download-btn,
+#merge-download-btn,
 #excel-to-pdf-download-btn,
 #pdf-to-excel-download-btn {
   background: var(--success);
@@ -369,6 +413,7 @@ button:disabled {
 
 #replace-download-btn:hover,
 #split-download-btn:hover,
+#merge-download-btn:hover,
 #excel-to-pdf-download-btn:hover,
 #pdf-to-excel-download-btn:hover {
   background: #128a3e;
@@ -377,6 +422,7 @@ button:disabled {
 
 #replace-download-btn:focus-visible,
 #split-download-btn:focus-visible,
+#merge-download-btn:focus-visible,
 #excel-to-pdf-download-btn:focus-visible,
 #pdf-to-excel-download-btn:focus-visible {
   outline-color: #128a3e;
