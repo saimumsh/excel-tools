@@ -144,6 +144,15 @@ async function renderPdfPreview(blob, canvasEl) {
   return { pageCount: pdf.numPages };
 }
 
+// Renders a real preview (actual paragraphs/tables, not a text summary) of
+// a .docx blob into containerEl, using the vendored docx-preview library —
+// parsed entirely client-side from the blob already in hand, no extra
+// request, same principle as renderXlsxTablePreview/renderPdfPreview.
+async function renderDocxPreview(blob, containerEl) {
+  containerEl.innerHTML = '';
+  await docx.renderAsync(blob, containerEl, containerEl, { inWrapper: false, ignoreHeight: true });
+}
+
 function setupExcelToPdfTool() {
   const form = document.getElementById('excel-to-pdf-form');
   const fileInput = document.getElementById('excel-file');
@@ -296,6 +305,91 @@ function setupPdfToExcelTool() {
       downloadBtn.classList.remove('hidden');
 
       status.textContent = 'Preview ready. Click Download to save the file.';
+      status.className = 'status status-success';
+    } catch (err) {
+      status.textContent = 'Something went wrong. Please try again.';
+      status.className = 'status status-error';
+    } finally {
+      confirmBtn.disabled = false;
+      confirmBtn.textContent = originalText;
+    }
+  });
+
+  downloadBtn.addEventListener('click', () => {
+    if (!pendingBlob) return;
+    const url = URL.createObjectURL(pendingBlob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = pendingFilename;
+    a.click();
+    URL.revokeObjectURL(url);
+    status.textContent = `Downloaded ${pendingFilename}`;
+    status.className = 'status status-success';
+  });
+}
+
+function setupPdfToWordTool() {
+  const form = document.getElementById('pdf-to-word-form');
+  const fileInput = document.getElementById('pdf-word-file');
+  const label = document.getElementById('pdf-word-file-label');
+  const previewContainer = document.getElementById('pdf-to-word-preview');
+  const previewInner = document.getElementById('pdf-to-word-preview-container');
+  const confirmBtn = document.getElementById('pdf-to-word-confirm-btn');
+  const downloadBtn = document.getElementById('pdf-to-word-download-btn');
+  const status = document.getElementById('pdf-to-word-status');
+
+  let pendingBlob = null;
+  let pendingFilename = null;
+
+  enableDragAndDrop(fileInput.closest('.file-drop'), fileInput);
+
+  function resetResult() {
+    pendingBlob = null;
+    pendingFilename = null;
+    downloadBtn.classList.add('hidden');
+    previewContainer.classList.add('hidden');
+    previewInner.innerHTML = '';
+  }
+
+  fileInput.addEventListener('change', () => {
+    label.textContent = fileInput.files[0]?.name || 'Choose a .pdf file';
+    status.textContent = '';
+    status.className = 'status';
+    resetResult();
+  });
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const file = fileInput.files[0];
+    if (!file) return;
+
+    status.textContent = '';
+    status.className = 'status';
+    resetResult();
+    confirmBtn.disabled = true;
+    const originalText = confirmBtn.textContent;
+    confirmBtn.textContent = 'Converting…';
+
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      const res = await fetch('/api/v1/convert/pdf-to-word', { method: 'POST', body: formData });
+
+      if (!res.ok) {
+        const message = (await res.json().catch(() => null))?.error || `Conversion failed (${res.status})`;
+        status.textContent = message;
+        status.className = 'status status-error';
+        return;
+      }
+
+      pendingFilename = filenameFromResponse(res, 'converted.docx');
+      pendingBlob = await res.blob();
+
+      await renderDocxPreview(pendingBlob, previewInner);
+      previewContainer.classList.remove('hidden');
+      downloadBtn.classList.remove('hidden');
+
+      status.textContent = 'Preview ready. Click Download to save the Word document.';
       status.className = 'status status-success';
     } catch (err) {
       status.textContent = 'Something went wrong. Please try again.';
@@ -1328,6 +1422,7 @@ function setupMergeTool() {
 
 setupExcelToPdfTool();
 setupPdfToExcelTool();
+setupPdfToWordTool();
 setupReplaceTool();
 setupSplitTool();
 setupMergeTool();
