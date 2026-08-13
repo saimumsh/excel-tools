@@ -979,8 +979,356 @@ function setupSplitTool() {
   });
 }
 
+function setupMergeTool() {
+  const form = document.getElementById('merge-form');
+  const fileInput = document.getElementById('merge-files');
+  const fileLabel = document.getElementById('merge-files-label');
+  const fileListEl = document.getElementById('merge-file-list');
+  const previewsContainer = document.getElementById('merge-file-previews');
+  const modeButtons = form.querySelectorAll('.toggle-btn[data-mode]');
+  const modeNote = document.getElementById('merge-mode-note');
+  const sourceColumnCheckbox = document.getElementById('merge-source-column');
+
+  const previewPanel = document.getElementById('merge-preview');
+  const previewSummary = document.getElementById('merge-preview-summary');
+  const previewWarnings = document.getElementById('merge-preview-warnings');
+
+  const confirmBtn = document.getElementById('merge-confirm-btn');
+  const downloadBtn = document.getElementById('merge-download-btn');
+  const status = document.getElementById('merge-status');
+  const resultPreview = document.getElementById('merge-result-preview');
+  const resultPreviewSummary = document.getElementById('merge-result-preview-summary');
+  const resultPreviewWrap = document.getElementById('merge-result-preview-wrap');
+
+  const MODE_NOTES = {
+    position: 'Click the first row of real data in each file below — everything above it is skipped as a banner, nothing is assumed.',
+    header: 'Click the row that contains column headers in each file below — files are matched by column name, not position, and headers can sit at different rows in different files.',
+  };
+
+  let files = [];
+  let filePreviewRows = [];
+  let selectedRows = [];
+  let mode = 'position';
+  let lastPreviewOk = false;
+  let pendingBlob = null;
+  let pendingFilename = null;
+
+  enableDragAndDrop(fileInput.closest('.file-drop'), fileInput);
+  modeNote.textContent = MODE_NOTES[mode];
+
+  function resetDownload() {
+    pendingBlob = null;
+    pendingFilename = null;
+    downloadBtn.classList.add('hidden');
+    resultPreview.classList.add('hidden');
+    resultPreviewWrap.innerHTML = '';
+  }
+
+  function resetPreviewPanel() {
+    previewPanel.classList.add('hidden');
+    confirmBtn.disabled = true;
+    lastPreviewOk = false;
+    resetDownload();
+  }
+
+  function renderFileList() {
+    fileListEl.innerHTML = '';
+    files.forEach((file, idx) => {
+      const item = document.createElement('div');
+      item.className = 'merge-file-list-item';
+
+      const name = document.createElement('span');
+      name.textContent = file.name;
+      item.appendChild(name);
+
+      const removeBtn = document.createElement('button');
+      removeBtn.type = 'button';
+      removeBtn.className = 'remove-row';
+      removeBtn.setAttribute('aria-label', 'Remove file');
+      removeBtn.innerHTML = '&times;';
+      removeBtn.addEventListener('click', () => removeFile(idx));
+      item.appendChild(removeBtn);
+
+      fileListEl.appendChild(item);
+    });
+  }
+
+  function renderFilePreview(idx) {
+    const block = previewsContainer.children[idx];
+    if (!block) return;
+    const tbody = block.querySelector('tbody');
+    tbody.innerHTML = '';
+    (filePreviewRows[idx] || []).forEach((row, rIdx) => {
+      const rowNumber = rIdx + 1;
+      const tr = document.createElement('tr');
+      if (rowNumber === selectedRows[idx]) tr.classList.add('selected');
+
+      const numTd = document.createElement('td');
+      numTd.className = 'row-number';
+      numTd.textContent = rowNumber;
+      tr.appendChild(numTd);
+
+      row.forEach((val) => {
+        const td = document.createElement('td');
+        td.textContent = val;
+        tr.appendChild(td);
+      });
+
+      tr.addEventListener('click', () => {
+        selectedRows[idx] = rowNumber;
+        renderFilePreview(idx);
+        onControlsChanged();
+      });
+      tbody.appendChild(tr);
+    });
+  }
+
+  function renderAllPreviews() {
+    previewsContainer.innerHTML = '';
+    files.forEach((file, idx) => {
+      const block = document.createElement('div');
+      block.className = 'merge-file-block';
+      block.innerHTML = `
+        <div class="merge-file-header">
+          <span class="merge-file-name">${file.name}</span>
+        </div>
+        <div class="diff-table-wrap">
+          <table class="diff-table merge-preview-table"><tbody></tbody></table>
+        </div>
+      `;
+      previewsContainer.appendChild(block);
+      renderFilePreview(idx);
+    });
+  }
+
+  function updateFileLabel() {
+    fileLabel.textContent = files.length
+      ? `Add more files (${files.length} selected so far)`
+      : 'Choose 2 or more .xlsx or .xls files';
+  }
+
+  function removeFile(idx) {
+    files.splice(idx, 1);
+    filePreviewRows.splice(idx, 1);
+    selectedRows.splice(idx, 1);
+    renderFileList();
+    renderAllPreviews();
+    resetPreviewPanel();
+    updateFileLabel();
+    onControlsChanged();
+  }
+
+  // Re-inspects the full current file list (simplest correct approach — the
+  // inspect endpoint has no partial/incremental mode), but preserves any
+  // row a user already picked for a file that was already in the list, so
+  // adding one more file doesn't force re-picking every earlier file's row.
+  async function inspectFiles() {
+    if (!files.length) {
+      filePreviewRows = [];
+      selectedRows = [];
+      previewsContainer.innerHTML = '';
+      resetPreviewPanel();
+      return;
+    }
+
+    const previousSelectedRows = selectedRows;
+    status.textContent = '';
+    status.className = 'status';
+
+    const formData = new FormData();
+    files.forEach((f) => formData.append('files', f));
+
+    try {
+      const res = await fetch('/api/v1/merge/inspect', { method: 'POST', body: formData });
+      const data = await res.json().catch(() => null);
+
+      if (!res.ok) {
+        status.textContent = data?.error || `Could not read files (${res.status})`;
+        status.className = 'status status-error';
+        filePreviewRows = files.map(() => []);
+        selectedRows = files.map((_, idx) => previousSelectedRows[idx] ?? null);
+        renderAllPreviews();
+        resetPreviewPanel();
+        return;
+      }
+
+      filePreviewRows = data.files.map((f) => f.preview_rows);
+      selectedRows = files.map((_, idx) => previousSelectedRows[idx] ?? null);
+      renderAllPreviews();
+      resetPreviewPanel();
+    } catch (err) {
+      status.textContent = 'Something went wrong reading those files.';
+      status.className = 'status status-error';
+    }
+  }
+
+  fileInput.addEventListener('change', () => {
+    const newFiles = Array.from(fileInput.files);
+    // Reset the native input so the picker can be reopened to add more
+    // files later — without this, selecting the same file(s) again would
+    // be a no-op (the browser only fires 'change' when the FileList differs).
+    fileInput.value = '';
+    if (!newFiles.length) return;
+
+    const existingKeys = new Set(files.map((f) => `${f.name}::${f.size}::${f.lastModified}`));
+    const toAdd = newFiles.filter((f) => !existingKeys.has(`${f.name}::${f.size}::${f.lastModified}`));
+    if (!toAdd.length) return; // every picked file is already in the list
+
+    files = files.concat(toAdd);
+    updateFileLabel();
+    renderFileList();
+    inspectFiles();
+  });
+
+  function allRowsPicked() {
+    return files.length >= 2 && selectedRows.length === files.length && selectedRows.every((r) => r !== null);
+  }
+
+  function buildFormData() {
+    if (!allRowsPicked()) return null;
+    const formData = new FormData();
+    files.forEach((f) => formData.append('files', f));
+    formData.append('mode', mode);
+    formData.append('rows', JSON.stringify(selectedRows));
+    formData.append('add_source_column', sourceColumnCheckbox.checked ? 'true' : 'false');
+    return formData;
+  }
+
+  function renderPreview(data) {
+    resetDownload();
+    status.textContent = '';
+    status.className = 'status';
+    previewPanel.classList.remove('hidden');
+
+    if (data.total_rows > 0) {
+      previewSummary.textContent =
+        `This will merge ${files.length} files into ${data.total_rows} row${data.total_rows === 1 ? '' : 's'} ` +
+        `across ${data.columns.length} column${data.columns.length === 1 ? '' : 's'}.`;
+      previewSummary.className = 'preview-summary preview-ok';
+      confirmBtn.disabled = false;
+      lastPreviewOk = true;
+    } else {
+      previewSummary.textContent = 'No data rows found to merge.';
+      previewSummary.className = 'preview-summary preview-error';
+      confirmBtn.disabled = true;
+      lastPreviewOk = false;
+    }
+
+    previewWarnings.innerHTML = '';
+    (data.missing_columns || []).forEach((w) => {
+      const li = document.createElement('li');
+      li.textContent = w;
+      previewWarnings.appendChild(li);
+    });
+  }
+
+  async function runPreview() {
+    const formData = buildFormData();
+    if (!formData) {
+      resetPreviewPanel();
+      return;
+    }
+
+    try {
+      const res = await fetch('/api/v1/merge/preview', { method: 'POST', body: formData });
+      const data = await res.json().catch(() => null);
+
+      if (!res.ok) {
+        resetDownload();
+        previewPanel.classList.remove('hidden');
+        previewSummary.textContent = data?.error || `Preview failed (${res.status})`;
+        previewSummary.className = 'preview-summary preview-error';
+        previewWarnings.innerHTML = '';
+        confirmBtn.disabled = true;
+        lastPreviewOk = false;
+        return;
+      }
+
+      renderPreview(data);
+    } catch (err) {
+      resetPreviewPanel();
+    }
+  }
+
+  const debouncedPreview = debounce(runPreview, 400);
+
+  function onControlsChanged() {
+    resetDownload();
+    debouncedPreview();
+  }
+
+  modeButtons.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      modeButtons.forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      mode = btn.dataset.mode;
+      modeNote.textContent = MODE_NOTES[mode];
+      onControlsChanged();
+    });
+  });
+
+  sourceColumnCheckbox.addEventListener('change', onControlsChanged);
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!lastPreviewOk) return;
+    const formData = buildFormData();
+    if (!formData) return;
+
+    status.textContent = '';
+    status.className = 'status';
+    resetDownload();
+    confirmBtn.disabled = true;
+    const originalText = confirmBtn.textContent;
+    confirmBtn.textContent = 'Merging…';
+
+    try {
+      const res = await fetch('/api/v1/merge/excel', { method: 'POST', body: formData });
+
+      if (!res.ok) {
+        const message = (await res.json().catch(() => null))?.error || `Merge failed (${res.status})`;
+        status.textContent = message;
+        status.className = 'status status-error';
+        return;
+      }
+
+      const rowCount = res.headers.get('X-Row-Count') || '0';
+      const fileCount = res.headers.get('X-File-Count') || String(files.length);
+      pendingFilename = filenameFromResponse(res, 'merged.xlsx');
+      pendingBlob = await res.blob();
+      const info = await renderXlsxTablePreview(pendingBlob, resultPreviewWrap);
+      resultPreviewSummary.textContent = `Preview of the result — ${summarizeXlsxPreview(info)}`;
+      resultPreview.classList.remove('hidden');
+      downloadBtn.classList.remove('hidden');
+
+      status.textContent = `Merged ${fileCount} files into ${rowCount} row${rowCount === '1' ? '' : 's'}. Ready to download.`;
+      status.className = 'status status-success';
+    } catch (err) {
+      status.textContent = 'Something went wrong. Please try again.';
+      status.className = 'status status-error';
+    } finally {
+      confirmBtn.disabled = !lastPreviewOk;
+      confirmBtn.textContent = originalText;
+    }
+  });
+
+  downloadBtn.addEventListener('click', () => {
+    if (!pendingBlob) return;
+    const url = URL.createObjectURL(pendingBlob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = pendingFilename;
+    a.click();
+    URL.revokeObjectURL(url);
+
+    status.textContent = `Downloaded ${pendingFilename}`;
+    status.className = 'status status-success';
+  });
+}
+
 setupExcelToPdfTool();
 setupPdfToExcelTool();
 setupReplaceTool();
 setupSplitTool();
+setupMergeTool();
 setupTabs();

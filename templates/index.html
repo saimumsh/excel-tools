@@ -55,6 +55,16 @@
           data-panel="panel-split"
           tabindex="-1"
         >Split Excel</button>
+        <button
+          type="button"
+          class="tab-btn"
+          role="tab"
+          id="tab-merge"
+          aria-selected="false"
+          aria-controls="panel-merge"
+          data-panel="panel-merge"
+          tabindex="-1"
+        >Merge Excel</button>
       </div>
 
       <div class="tabpanel" id="panel-convert-pdf" role="tabpanel" aria-labelledby="tab-convert-pdf">
@@ -224,6 +234,51 @@
             <button type="button" id="split-download-btn" class="hidden">Download</button>
           </div>
           <p class="status" id="split-status"></p>
+        </form>
+      </div>
+
+      <div class="tabpanel hidden" id="panel-merge" role="tabpanel" aria-labelledby="tab-merge" tabindex="0">
+        <form id="merge-form" class="tool-form" novalidate>
+          <p class="hint-text">
+            Combine multiple Excel files into one. Nothing is skipped or aligned by
+            guesswork — you pick where each file's data actually starts.
+          </p>
+
+          <div class="mapping-toggle" role="tablist">
+            <button type="button" class="toggle-btn active" data-mode="position">By position</button>
+            <button type="button" class="toggle-btn" data-mode="header">By header name</button>
+          </div>
+          <p class="hint-text" id="merge-mode-note"></p>
+
+          <label class="file-drop" for="merge-files">
+            <span class="file-drop-label" id="merge-files-label">Choose 2 or more .xlsx or .xls files</span>
+            <input type="file" id="merge-files" accept=".xlsx,.xls" multiple required>
+          </label>
+
+          <div id="merge-file-list" class="merge-file-list"></div>
+
+          <div id="merge-file-previews"></div>
+
+          <label class="checkbox-label">
+            <input type="checkbox" id="merge-source-column">
+            Add a "Source File" column
+          </label>
+
+          <div id="merge-preview" class="preview-panel hidden">
+            <p class="preview-summary" id="merge-preview-summary"></p>
+            <ul class="preview-warnings" id="merge-preview-warnings"></ul>
+          </div>
+
+          <div id="merge-result-preview" class="data-preview hidden">
+            <p class="preview-summary" id="merge-result-preview-summary">Preview of the result:</p>
+            <div class="data-preview-wrap" id="merge-result-preview-wrap"></div>
+          </div>
+
+          <div class="button-row">
+            <button type="submit" id="merge-confirm-btn" disabled>Confirm</button>
+            <button type="button" id="merge-download-btn" class="hidden">Download</button>
+          </div>
+          <p class="status" id="merge-status"></p>
         </form>
       </div>
     </div>

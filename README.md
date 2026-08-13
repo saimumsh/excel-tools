@@ -36,10 +36,24 @@ Four tools, all working end to end:
   from the source spreadsheet rather than rendering as a flat generic
   table.
 - **PDF → Excel**: upload a `.pdf` file, Confirm shows a real table preview
-  of the resulting spreadsheet's first sheet, then Download saves it. One
-  sheet per detected table. Tries ruled-line table detection first, then
-  falls back to text-alignment-based detection for borderless tables, then
-  falls back to a plain-text dump per page so nothing is silently lost.
+  of the resulting spreadsheet, then Download saves it. Everything lands in
+  **one sheet**, not one sheet per page: tables that continue across pages
+  with the same repeated header (the common case for a multi-page export)
+  are merged seamlessly — the header is written once and every page's rows
+  stack beneath it; genuinely different tables (different headers) get
+  their own header row within that same sheet, separated by a blank row,
+  rather than being scattered across separate sheets. Tries ruled-line
+  table detection first, then falls back to text-alignment-based detection
+  for borderless tables, then falls back to a plain-text dump per page so
+  nothing is silently lost. For ruled-line tables, a merged/spanning cell
+  above the real header row (a title banner, a "Product Name: ..." line, a
+  date-range line — the kind of context row a real-world report export
+  often has) is detected and kept **out of the header role** so it doesn't
+  get mistaken for the column labels, but it isn't discarded either: it's
+  written as its own bold row directly above the header, so nothing a
+  reader actually needs disappears. Each data cell's left/center/right text
+  alignment is detected from its position in the source PDF and carried
+  over to the output cell.
 
 - **Excel Find & Replace**: upload a mapping (`Old Name`/`New Name`
   columns — a "Download a sample mapping file" link shows the expected
@@ -113,7 +127,11 @@ nothing lingers in `uploads/` or `outputs/`.
 
 Tests: [tests/test_convert.py](tests/test_convert.py) covers the convert
 routes (including a full Excel → PDF → Excel round trip, unique download
-names, cell-formatting fidelity, borderless-table extraction).
+names, cell-formatting fidelity, borderless-table extraction, a merged
+title banner correctly demoted so the real header is found, per-cell
+alignment detection, a multi-page table combining into one sheet with a
+single header, and two distinct tables staying separated within that one
+sheet).
 [tests/test_replace.py](tests/test_replace.py) covers the replace routes
 (multi-sheet replacement, formatting preservation, whitespace-tolerant
 matching, formulas left untouched, zero-match reporting, manual vs.
